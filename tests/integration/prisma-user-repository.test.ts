@@ -62,7 +62,9 @@ describe("PrismaUserRepository (PostgreSQL real)", () => {
 
   it("a constraint única do banco barra e-mail repetido e vira EmailAlreadyInUseError", async () => {
     await repository().insert(newUser("Ana", "ana@exemplo.com"));
-    await expect(repository().insert(newUser("Outra", "ana@exemplo.com"))).rejects.toBeInstanceOf(EmailAlreadyInUseError);
+    await expect(repository().insert(newUser("Outra", "ana@exemplo.com"))).rejects.toBeInstanceOf(
+      EmailAlreadyInUseError,
+    );
     expect(await countUsers()).toBe(1);
   });
 
@@ -71,9 +73,9 @@ describe("PrismaUserRepository (PostgreSQL real)", () => {
     const bruno = newUser("Bruno", "bruno@exemplo.com");
     await repository().insert(bruno);
 
-    await expect(repository().update(bruno.withChanges({ name: "Bruno", email: "ana@exemplo.com" }))).rejects.toBeInstanceOf(
-      EmailAlreadyInUseError,
-    );
+    await expect(
+      repository().update(bruno.withChanges({ name: "Bruno", email: "ana@exemplo.com" })),
+    ).rejects.toBeInstanceOf(EmailAlreadyInUseError);
   });
 
   it("duas gravações simultâneas do mesmo e-mail: só uma vence, a outra recebe EmailAlreadyInUseError", async () => {
@@ -96,7 +98,10 @@ describe("PrismaUserRepository (PostgreSQL real)", () => {
 
   it("traduz banco fora do ar para DatabaseUnavailableError", async () => {
     const offline = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: "postgresql://postgres@127.0.0.1:1/inexistente", connectionTimeoutMillis: 1500 }),
+      adapter: new PrismaPg({
+        connectionString: "postgresql://postgres@127.0.0.1:1/inexistente",
+        connectionTimeoutMillis: 1500,
+      }),
     });
     try {
       await expect(new PrismaUserRepository(offline).list()).rejects.toBeInstanceOf(DatabaseUnavailableError);

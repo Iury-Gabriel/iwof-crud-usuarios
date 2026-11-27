@@ -8,12 +8,15 @@ describe("normalizeEmail", () => {
 });
 
 describe("validateEmail", () => {
-  it.each(["ana@exemplo.com", "ana.souza@exemplo.com.br", "ana+filtro@exemplo.com", "a_b-c@sub.dominio.org", "x@ab.co"])(
-    "aceita %s",
-    (email) => {
-      expect(validateEmail(email)).toBeNull();
-    },
-  );
+  it.each([
+    "ana@exemplo.com",
+    "ana.souza@exemplo.com.br",
+    "ana+filtro@exemplo.com",
+    "a_b-c@sub.dominio.org",
+    "x@ab.co",
+  ])("aceita %s", (email) => {
+    expect(validateEmail(email)).toBeNull();
+  });
 
   it.each([
     ["", "Informe o e-mail."],

@@ -120,16 +120,26 @@ describe("PUT /api/users/:id", () => {
   it("edita e persiste", async () => {
     const created = await createUser("Ana", "ana@exemplo.com");
 
-    const response = await PUT(body({ name: "Ana Paula", email: "ana.paula@exemplo.com" }, "PUT"), withId(created.id));
+    const response = await PUT(
+      body({ name: "Ana Paula", email: "ana.paula@exemplo.com" }, "PUT"),
+      withId(created.id),
+    );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ id: created.id, name: "Ana Paula", email: "ana.paula@exemplo.com" });
+    expect(await response.json()).toEqual({
+      id: created.id,
+      name: "Ana Paula",
+      email: "ana.paula@exemplo.com",
+    });
     expect(await (await GET_ONE(plain(), withId(created.id))).json()).toMatchObject({ name: "Ana Paula" });
   });
 
   it("permite salvar mantendo o próprio e-mail", async () => {
     const created = await createUser("Ana", "ana@exemplo.com");
-    const response = await PUT(body({ name: "Ana Maria", email: "ana@exemplo.com" }, "PUT"), withId(created.id));
+    const response = await PUT(
+      body({ name: "Ana Maria", email: "ana@exemplo.com" }, "PUT"),
+      withId(created.id),
+    );
     expect(response.status).toBe(200);
   });
 
@@ -190,6 +200,8 @@ describe("ciclo completo", () => {
     await PUT(body({ name: "Ana Paula Souza", email: "ana@exemplo.com" }, "PUT"), withId(ana.id));
     await DELETE(plain("DELETE"), withId(bruno.id));
 
-    expect(await (await GET_ALL()).json()).toEqual([{ id: ana.id, name: "Ana Paula Souza", email: "ana@exemplo.com" }]);
+    expect(await (await GET_ALL()).json()).toEqual([
+      { id: ana.id, name: "Ana Paula Souza", email: "ana@exemplo.com" },
+    ]);
   });
 });

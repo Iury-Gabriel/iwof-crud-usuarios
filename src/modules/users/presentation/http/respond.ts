@@ -38,7 +38,10 @@ function toErrorResponse(error: unknown): NextResponse {
   }
 
   console.error("Erro inesperado na API:", error);
-  return errorResponse(500, { code: "INTERNAL_ERROR", message: "Erro interno. Tente novamente em instantes." });
+  return errorResponse(500, {
+    code: "INTERNAL_ERROR",
+    message: "Erro interno. Tente novamente em instantes.",
+  });
 }
 
 /** Executa o handler da rota e garante que nenhuma falha escape sem resposta padronizada. */

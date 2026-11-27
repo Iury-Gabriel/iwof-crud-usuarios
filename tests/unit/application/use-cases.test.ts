@@ -16,7 +16,9 @@ describe("CreateUser", () => {
   });
 
   it("recusa dados inválidos com ValidationError", async () => {
-    await expect(setup().createUser.execute({ name: "", email: "x" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(setup().createUser.execute({ name: "", email: "x" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it("recusa e-mail repetido, ignorando maiúsculas", async () => {
@@ -60,7 +62,10 @@ describe("UpdateUser", () => {
     const { createUser, updateUser } = setup();
     const created = await createUser.execute({ name: "Ana", email: "ana@exemplo.com" });
 
-    const updated = await updateUser.execute(created.id, { name: "Ana Paula", email: "ana.paula@exemplo.com" });
+    const updated = await updateUser.execute(created.id, {
+      name: "Ana Paula",
+      email: "ana.paula@exemplo.com",
+    });
 
     expect(updated).toEqual({ id: created.id, name: "Ana Paula", email: "ana.paula@exemplo.com" });
   });
@@ -68,7 +73,9 @@ describe("UpdateUser", () => {
   it("permite manter o próprio e-mail", async () => {
     const { createUser, updateUser } = setup();
     const created = await createUser.execute({ name: "Ana", email: "ana@exemplo.com" });
-    await expect(updateUser.execute(created.id, { name: "Ana Maria", email: "ana@exemplo.com" })).resolves.toBeDefined();
+    await expect(
+      updateUser.execute(created.id, { name: "Ana Maria", email: "ana@exemplo.com" }),
+    ).resolves.toBeDefined();
   });
 
   it("recusa o e-mail de outra pessoa", async () => {
@@ -76,23 +83,25 @@ describe("UpdateUser", () => {
     await createUser.execute({ name: "Ana", email: "ana@exemplo.com" });
     const bruno = await createUser.execute({ name: "Bruno", email: "bruno@exemplo.com" });
 
-    await expect(updateUser.execute(bruno.id, { name: "Bruno", email: "ana@exemplo.com" })).rejects.toBeInstanceOf(
-      EmailAlreadyInUseError,
-    );
+    await expect(
+      updateUser.execute(bruno.id, { name: "Bruno", email: "ana@exemplo.com" }),
+    ).rejects.toBeInstanceOf(EmailAlreadyInUseError);
   });
 
   it("recusa dados inválidos sem alterar o usuário", async () => {
     const { createUser, updateUser, getUser } = setup();
     const created = await createUser.execute({ name: "Ana", email: "ana@exemplo.com" });
 
-    await expect(updateUser.execute(created.id, { name: "1", email: "x" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateUser.execute(created.id, { name: "1", email: "x" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
     expect(await getUser.execute(created.id)).toEqual(created);
   });
 
   it.each([MISSING_ID, "id-invalido"])("lança UserNotFoundError para %j", async (id) => {
-    await expect(setup().updateUser.execute(id, { name: "Ana", email: "ana@exemplo.com" })).rejects.toBeInstanceOf(
-      UserNotFoundError,
-    );
+    await expect(
+      setup().updateUser.execute(id, { name: "Ana", email: "ana@exemplo.com" }),
+    ).rejects.toBeInstanceOf(UserNotFoundError);
   });
 });
 

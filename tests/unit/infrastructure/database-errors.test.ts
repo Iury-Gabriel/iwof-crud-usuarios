@@ -1,4 +1,8 @@
-import { isConnectionError, isRecordNotFound, isUniqueViolation } from "@/shared/infrastructure/database-errors";
+import {
+  isConnectionError,
+  isRecordNotFound,
+  isUniqueViolation,
+} from "@/shared/infrastructure/database-errors";
 
 const withCode = (code: string) => Object.assign(new Error("erro"), { code });
 

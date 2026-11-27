@@ -7,8 +7,19 @@ export class DatabaseUnavailableError extends Error {
 }
 
 /** Códigos de erro do Prisma que indicam falha de conexão (P1xxx) ou timeout de pool (P2024). */
-const CONNECTION_CODES = new Set(["P1000", "P1001", "P1002", "P1003", "P1008", "P1010", "P1011", "P1017", "P2024"]);
-const CONNECTION_MESSAGE = /ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|connection (terminated|refused|timeout)|Can't reach database|password authentication failed|terminating connection/i;
+const CONNECTION_CODES = new Set([
+  "P1000",
+  "P1001",
+  "P1002",
+  "P1003",
+  "P1008",
+  "P1010",
+  "P1011",
+  "P1017",
+  "P2024",
+]);
+const CONNECTION_MESSAGE =
+  /ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|connection (terminated|refused|timeout)|Can't reach database|password authentication failed|terminating connection/i;
 
 function errorCode(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && "code" in error

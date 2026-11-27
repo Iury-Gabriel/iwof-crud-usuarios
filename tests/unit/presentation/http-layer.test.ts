@@ -36,7 +36,9 @@ describe("respond", () => {
   it("ValidationError vira 400 com erros por campo", async () => {
     const response = await run(new ValidationError({ name: "ruim" }));
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: { code: "VALIDATION_ERROR", fieldErrors: { name: "ruim" } } });
+    expect(await response.json()).toMatchObject({
+      error: { code: "VALIDATION_ERROR", fieldErrors: { name: "ruim" } },
+    });
   });
 
   it("corpo inválido vira 400", async () => {

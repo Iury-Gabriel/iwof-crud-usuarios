@@ -8,9 +8,12 @@ describe("normalizeName", () => {
 });
 
 describe("validateName", () => {
-  it.each(["Ana", "Ana Souza", "José Antônio", "D'Ávila Jr.", "Ana-Maria", "Åsa Müller", "李 雷"])("aceita %s", (name) => {
-    expect(validateName(name)).toBeNull();
-  });
+  it.each(["Ana", "Ana Souza", "José Antônio", "D'Ávila Jr.", "Ana-Maria", "Åsa Müller", "李 雷"])(
+    "aceita %s",
+    (name) => {
+      expect(validateName(name)).toBeNull();
+    },
+  );
 
   it("aceita exatamente o tamanho máximo", () => {
     expect(validateName("a".repeat(NAME_MAX_LENGTH))).toBeNull();

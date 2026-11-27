@@ -72,7 +72,8 @@ export const usersApi = {
 
   create: (input: UserInput) => request<UserDTO>("/api/users", { method: "POST", body: json(input) }),
 
-  update: (id: string, input: UserInput) => request<UserDTO>(userPath(id), { method: "PUT", body: json(input) }),
+  update: (id: string, input: UserInput) =>
+    request<UserDTO>(userPath(id), { method: "PUT", body: json(input) }),
 
   remove: (id: string) => request<void>(userPath(id), { method: "DELETE" }),
 };

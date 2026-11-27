@@ -11,7 +11,9 @@ export function getTestDatabaseUrl(): string {
 
   const databaseName = new URL(url).pathname.replace("/", "");
   if (!databaseName.endsWith("_test")) {
-    throw new Error(`Por segurança, o banco de testes precisa terminar em "_test" (recebido: "${databaseName}").`);
+    throw new Error(
+      `Por segurança, o banco de testes precisa terminar em "_test" (recebido: "${databaseName}").`,
+    );
   }
   return url;
 }
@@ -37,10 +39,10 @@ export function clearUsers(): Promise<void> {
 export function insertUsers(users: { name: string; email: string }[]): Promise<void> {
   return withClient(async (client) => {
     for (const user of users) {
-      await client.query("INSERT INTO users (id, name, email, updated_at) VALUES (gen_random_uuid(), $1, $2, now())", [
-        user.name,
-        user.email,
-      ]);
+      await client.query(
+        "INSERT INTO users (id, name, email, updated_at) VALUES (gen_random_uuid(), $1, $2, now())",
+        [user.name, user.email],
+      );
     }
   });
 }

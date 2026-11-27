@@ -19,9 +19,12 @@ describe("isValidUserId", () => {
     expect(isValidUserId("2f6f0d0e-6d41-4c0a-9d0a-5c7c3d1c0001")).toBe(true);
   });
 
-  it.each(["", "abc", "123", "2f6f0d0e-6d41-4c0a-9d0a", "' OR 1=1 --", "../etc/passwd"])("rejeita %j", (id) => {
-    expect(isValidUserId(id)).toBe(false);
-  });
+  it.each(["", "abc", "123", "2f6f0d0e-6d41-4c0a-9d0a", "' OR 1=1 --", "../etc/passwd"])(
+    "rejeita %j",
+    (id) => {
+      expect(isValidUserId(id)).toBe(false);
+    },
+  );
 });
 
 describe("User", () => {

@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { ButtonLink } from "@/shared/ui/Button";
+import { EmptyState } from "@/shared/ui/EmptyState";
 
 export default function NotFound() {
   return (
-    <section className="empty">
-      <h1>Página não encontrada</h1>
-      <p>O endereço que você abriu não existe.</p>
-      <Link href="/" className="btn btn-primary">
-        Voltar para a lista
-      </Link>
+    <section>
+      <h1 className="sr-only">Página não encontrada</h1>
+      <EmptyState title="Página não encontrada" description="O endereço que você abriu não existe.">
+        <ButtonLink href="/">Voltar para a lista</ButtonLink>
+      </EmptyState>
     </section>
   );
 }

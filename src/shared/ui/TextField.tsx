@@ -1,6 +1,10 @@
 import { useId, type InputHTMLAttributes, type Ref } from "react";
+import { cn } from "./cn";
 
-interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "aria-invalid" | "aria-describedby"> {
+interface TextFieldProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "id" | "aria-invalid" | "aria-describedby"
+> {
   label: string;
   /** Mensagem de erro. Quando existe, o campo é marcado como inválido para leitores de tela. */
   error?: string;
@@ -12,18 +16,28 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id
 }
 
 /** Campo de texto com label, dica, contador e erro, tudo ligado por ARIA. */
-export function TextField({ label, error, hint, counter, inputRef, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  error,
+  hint,
+  counter,
+  inputRef,
+  className,
+  ...inputProps
+}: TextFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="field">
-      <div className="field-top">
-        <label htmlFor={id}>{label}</label>
+    <div className="grid gap-1.5">
+      <div className="flex items-baseline justify-between gap-4">
+        <label htmlFor={id} className="text-sm font-semibold">
+          {label}
+        </label>
         {counter && (
-          <span className="field-counter" aria-hidden="true">
+          <span aria-hidden="true" className="text-muted text-xs tabular-nums">
             {counter}
           </span>
         )}
@@ -34,14 +48,20 @@ export function TextField({ label, error, hint, counter, inputRef, ...inputProps
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
+        className={cn(
+          "bg-bg text-fg border-line placeholder:text-muted/70 min-h-[52px] rounded-2xl border-2 px-4 transition",
+          "focus:border-magenta focus:ring-magenta/20 focus:ring-4 focus:outline-none",
+          "aria-[invalid=true]:border-danger",
+          className,
+        )}
       />
       {hint && (
-        <p id={hintId} className="field-hint">
+        <p id={hintId} className="text-muted text-[0.8rem]">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="field-error">
+        <p id={errorId} className="text-danger text-sm font-medium">
           {error}
         </p>
       )}

@@ -1,10 +1,17 @@
+import { z } from "zod";
 import type { UserInput } from "../../domain/user";
 import { InvalidRequestBodyError } from "./respond";
 
 /**
- * Lê o corpo da requisição como `{ name, email }`.
- * Só garante a forma (objeto JSON); as regras de cada campo ficam no domínio.
+ * Forma do corpo da requisição. Só garante que é um objeto JSON; as regras de cada campo ficam no domínio.
+ * Campo ausente ou de tipo errado vira texto vazio e cai na validação normal ("Informe o nome.").
  */
+const requestBodySchema = z.object({
+  name: z.string().catch(""),
+  email: z.string().catch(""),
+});
+
+/** Lê o corpo da requisição como `{ name, email }`. */
 export async function readUserPayload(request: Request): Promise<UserInput> {
   let body: unknown;
   try {
@@ -13,12 +20,7 @@ export async function readUserPayload(request: Request): Promise<UserInput> {
     throw new InvalidRequestBodyError();
   }
 
-  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new InvalidRequestBodyError();
-
-  const { name, email } = body as Record<string, unknown>;
-  // Campo ausente ou de tipo errado vira texto vazio e cai na validação normal ("Informe o nome.").
-  return {
-    name: typeof name === "string" ? name : "",
-    email: typeof email === "string" ? email : "",
-  };
+  const parsed = requestBodySchema.safeParse(body);
+  if (!parsed.success) throw new InvalidRequestBodyError();
+  return parsed.data;
 }

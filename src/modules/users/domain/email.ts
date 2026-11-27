@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { ValidationError } from "./errors";
+import { firstIssueMessage } from "./zod-helpers";
 
 export const EMAIL_MAX_LENGTH = 254;
 
@@ -11,12 +13,10 @@ export function normalizeEmail(raw: string): string {
 }
 
 /**
- * Devolve a mensagem de erro do e-mail, ou `null` quando ele é válido.
- * Cada tipo de erro tem uma mensagem própria, para a pessoa saber exatamente o que corrigir.
+ * Regras do e-mail (já normalizado), da mais básica para a mais específica.
+ * Devolve a mensagem da primeira regra quebrada, para a pessoa saber exatamente o que corrigir.
  */
-export function validateEmail(raw: string): string | null {
-  const email = normalizeEmail(raw);
-
+function emailRuleError(email: string): string | null {
   if (email.length === 0) return "Informe o e-mail.";
   if (email.length > EMAIL_MAX_LENGTH) return `O e-mail pode ter no máximo ${EMAIL_MAX_LENGTH} caracteres.`;
   if (/\s/.test(email)) return "O e-mail não pode ter espaços.";
@@ -46,13 +46,29 @@ export function validateEmail(raw: string): string | null {
   return null;
 }
 
+/** Schema do e-mail: normaliza (minúsculas e sem espaços nas pontas) e depois aplica as regras. */
+export const emailSchema = z
+  .string({ error: "Informe o e-mail." })
+  .transform(normalizeEmail)
+  .pipe(
+    z.string().superRefine((email, ctx) => {
+      const message = emailRuleError(email);
+      if (message) ctx.addIssue({ code: "custom", message });
+    }),
+  );
+
+/** Devolve a mensagem de erro do e-mail, ou `null` quando ele é válido. */
+export function validateEmail(raw: string): string | null {
+  return firstIssueMessage(emailSchema.safeParse(raw));
+}
+
 /** Value object: um e-mail já validado e normalizado. */
 export class Email {
   private constructor(readonly value: string) {}
 
   static create(raw: string): Email {
-    const error = validateEmail(raw);
-    if (error) throw new ValidationError({ email: error });
-    return new Email(normalizeEmail(raw));
+    const result = emailSchema.safeParse(raw);
+    if (!result.success) throw new ValidationError({ email: firstIssueMessage(result) ?? undefined });
+    return new Email(result.data);
   }
 }

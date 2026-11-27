@@ -1,20 +1,30 @@
-import { Email, validateEmail } from "./email";
+import { z } from "zod";
+import { Email, emailSchema } from "./email";
 import { ValidationError, type FieldErrors } from "./errors";
-import { UserName, validateName } from "./user-name";
+import { nameSchema, UserName } from "./user-name";
 
-/** Dados brutos de um usuário, como chegam da tela ou da API. */
-export interface UserInput {
-  name: string;
-  email: string;
-}
+/**
+ * Schema único dos dados de um usuário. É a fonte da verdade: a API valida com ele,
+ * o formulário valida com ele (via React Hook Form) e o tipo `UserInput` sai dele.
+ */
+export const userInputSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+});
 
-/** Validação de todos os campos de uma vez, para devolver todos os erros juntos. */
+/** Dados brutos de um usuário, como chegam da tela ou da API (antes de normalizar). */
+export type UserInput = z.input<typeof userInputSchema>;
+
+/** Valida todos os campos de uma vez e devolve o primeiro erro de cada campo. */
 export function validateUserInput(input: UserInput): FieldErrors {
+  const result = userInputSchema.safeParse(input);
+  if (result.success) return {};
+
   const errors: FieldErrors = {};
-  const nameError = validateName(input.name);
-  const emailError = validateEmail(input.email);
-  if (nameError) errors.name = nameError;
-  if (emailError) errors.email = emailError;
+  for (const issue of result.error.issues) {
+    const field = issue.path[0];
+    if ((field === "name" || field === "email") && !errors[field]) errors[field] = issue.message;
+  }
   return errors;
 }
 

@@ -1,18 +1,14 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { ApiError } from "@/modules/users/ui/api/api-error";
 import { usersApi } from "@/modules/users/ui/api/users-api";
 import { UsersPage } from "@/modules/users/ui/components/UsersPage";
+import { renderWithProviders } from "../../support/render";
 import { sampleUsers } from "../../support/mocks";
 
-const replace = vi.fn();
-let feedback: string | null = null;
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, push: vi.fn() }),
-  useSearchParams: () => ({ get: (key: string) => (key === "feedback" ? feedback : null) }),
-}));
 vi.mock("next/link", async () => ({ default: (await import("../../support/mocks")).LinkMock }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() }, Toaster: () => null }));
 vi.mock("@/modules/users/ui/api/users-api", () => ({
   usersApi: { list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
@@ -21,13 +17,12 @@ const [ana, bruno] = sampleUsers as [(typeof sampleUsers)[0], (typeof sampleUser
 
 beforeEach(() => {
   vi.clearAllMocks();
-  feedback = null;
 });
 
 describe("UsersPage: carregamento", () => {
   it("mostra o carregamento e depois a tabela", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     expect(screen.getByText("Carregando usuários...")).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "Lista de usuários cadastrados" });
@@ -37,21 +32,24 @@ describe("UsersPage: carregamento", () => {
 
   it("mostra o total de pessoas cadastradas (singular e plural)", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    const { unmount } = render(<UsersPage />);
+    const { unmount } = renderWithProviders(<UsersPage />);
     expect(await screen.findByText("2 pessoas cadastradas")).toBeInTheDocument();
     unmount();
 
     vi.mocked(usersApi.list).mockResolvedValue([ana]);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
     expect(await screen.findByText("1 pessoa cadastrada")).toBeInTheDocument();
   });
 
   it("mostra o estado vazio com chamada para cadastrar", async () => {
     vi.mocked(usersApi.list).mockResolvedValue([]);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     expect(await screen.findByText("Nenhum usuário cadastrado ainda")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cadastrar o primeiro usuário" })).toHaveAttribute("href", "/users/new");
+    expect(screen.getByRole("link", { name: "Cadastrar o primeiro usuário" })).toHaveAttribute(
+      "href",
+      "/users/new",
+    );
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
@@ -59,7 +57,7 @@ describe("UsersPage: carregamento", () => {
     vi.mocked(usersApi.list)
       .mockRejectedValueOnce(new ApiError("Não foi possível conectar ao servidor.", 0))
       .mockResolvedValueOnce(sampleUsers);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar ao servidor.");
     await userEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
@@ -69,8 +67,11 @@ describe("UsersPage: carregamento", () => {
 
 describe("UsersPage: busca", () => {
   it("filtra ignorando acentos e maiúsculas, também pelo e-mail", async () => {
-    vi.mocked(usersApi.list).mockResolvedValue([...sampleUsers, { id: "3", name: "José Antônio", email: "jose@x.com" }]);
-    render(<UsersPage />);
+    vi.mocked(usersApi.list).mockResolvedValue([
+      ...sampleUsers,
+      { id: "3", name: "José Antônio", email: "jose@x.com" },
+    ]);
+    renderWithProviders(<UsersPage />);
 
     const search = await screen.findByRole("searchbox", { name: "Buscar por nome ou e-mail" });
     await userEvent.type(search, "JOSE");
@@ -85,7 +86,7 @@ describe("UsersPage: busca", () => {
 
   it("mostra 'sem resultados' e permite limpar a busca", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     await userEvent.type(await screen.findByRole("searchbox"), "zzz");
     expect(screen.getByText("Nenhum resultado")).toBeInTheDocument();
@@ -98,16 +99,20 @@ describe("UsersPage: busca", () => {
 describe("UsersPage: ações", () => {
   it("tem links de edição e botões de remoção com o nome da pessoa", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
-    expect(await screen.findByRole("link", { name: "Editar Ana Souza" })).toHaveAttribute("href", `/users/${ana.id}/edit`);
+    expect(await screen.findByRole("link", { name: "Editar Ana Souza" })).toHaveAttribute(
+      "href",
+      `/users/${ana.id}/edit`,
+    );
     expect(screen.getByRole("button", { name: "Remover Bruno Lima" })).toBeInTheDocument();
   });
 
-  it("só remove depois de confirmar, e avisa o resultado", async () => {
-    vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
+  it("só remove depois de confirmar: a pessoa some da lista na hora e o aviso aparece", async () => {
+    // A segunda chamada é a busca feita depois da remoção, já sem a Ana.
+    vi.mocked(usersApi.list).mockResolvedValueOnce(sampleUsers).mockResolvedValue([bruno]);
     vi.mocked(usersApi.remove).mockResolvedValue(undefined);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Remover Ana Souza" }));
     const dialog = screen.getByRole("alertdialog", { name: "Remover usuário?" });
@@ -115,57 +120,37 @@ describe("UsersPage: ações", () => {
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Remover" }));
 
-    expect(usersApi.remove).toHaveBeenCalledWith(ana.id);
-    expect(await screen.findByRole("status")).toHaveTextContent("Usuário Ana Souza removido.");
+    await waitFor(() => expect(usersApi.remove).toHaveBeenCalledWith(ana.id));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Usuário Ana Souza removido."));
     expect(screen.queryByText("ana@exemplo.com")).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("cancela a remoção com Esc sem chamar a API", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
+    renderWithProviders(<UsersPage />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Remover Ana Souza" }));
     await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(usersApi.remove).not.toHaveBeenCalled();
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
   });
 
-  it("se a remoção falhar, mostra o erro e mantém a pessoa na lista", async () => {
+  it("se a remoção falhar, a pessoa volta para a lista (rollback) e o erro é avisado", async () => {
     vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    vi.mocked(usersApi.remove).mockRejectedValue(new ApiError("O servidor demorou demais para responder.", 0));
-    render(<UsersPage />);
+    vi.mocked(usersApi.remove).mockRejectedValue(
+      new ApiError("O servidor demorou demais para responder.", 0),
+    );
+    renderWithProviders(<UsersPage />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Remover Bruno Lima" }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("demorou demais");
-    expect(screen.getByText("Bruno Lima")).toBeInTheDocument();
-    expect(bruno).toBeDefined();
-  });
-});
-
-describe("UsersPage: mensagem vinda do cadastro", () => {
-  it.each([
-    ["created", "Usuário cadastrado com sucesso."],
-    ["updated", "Usuário atualizado com sucesso."],
-  ])("mostra a mensagem de %s e limpa o parâmetro da URL", async (key, text) => {
-    feedback = key;
-    vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
-
-    expect(await screen.findByRole("status")).toHaveTextContent(text);
-    expect(replace).toHaveBeenCalledWith("/", { scroll: false });
-  });
-
-  it("ignora um parâmetro desconhecido", async () => {
-    feedback = "qualquer-coisa";
-    vi.mocked(usersApi.list).mockResolvedValue(sampleUsers);
-    render(<UsersPage />);
-
-    await screen.findByRole("table");
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("O servidor demorou demais para responder."),
+    );
+    expect(await screen.findByText("Bruno Lima")).toBeInTheDocument();
   });
 });

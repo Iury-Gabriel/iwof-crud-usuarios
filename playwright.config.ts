@@ -14,14 +14,15 @@ export default defineConfig({
   workers: 1, // todos os testes compartilham o mesmo banco
   timeout: 30_000,
   expect: { timeout: 7_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: "chrome",
     locale: "pt-BR",
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
+    // O trace só é gravado quando um teste falha e é refeito (retry), para não encher o disco.
+    trace: "on-first-retry",
   },
+  retries: 0,
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,

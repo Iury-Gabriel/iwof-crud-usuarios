@@ -1,5 +1,5 @@
 import { insertUsers } from "../support/test-database";
-import { alert, ANA, BRUNO, CARLA, expect, test } from "./fixtures";
+import { alert, ANA, BRUNO, CARLA, expect, expectToast, test } from "./fixtures";
 
 test.describe("cadastro", () => {
   test("do estado vazio ao primeiro usuário, com mensagem de sucesso", async ({ page }) => {
@@ -12,7 +12,7 @@ test.describe("cadastro", () => {
     await page.getByRole("button", { name: "Cadastrar" }).click();
 
     await expect(page).toHaveURL("/");
-    await expect(page.getByRole("status")).toHaveText("Usuário cadastrado com sucesso.");
+    await expectToast(page, "Usuário cadastrado com sucesso.");
     await expect(page.getByRole("row", { name: new RegExp(ANA.email) })).toBeVisible();
     await expect(page.getByText("1 pessoa cadastrada")).toBeVisible();
   });
@@ -22,7 +22,7 @@ test.describe("cadastro", () => {
     await page.getByLabel("Nome").fill(ANA.name);
     await page.getByLabel("E-mail").fill(ANA.email);
     await page.getByRole("button", { name: "Cadastrar" }).click();
-    await expect(page.getByRole("status")).toBeVisible();
+    await expectToast(page, "Usuário cadastrado com sucesso.");
 
     await page.reload();
 
@@ -43,7 +43,7 @@ test.describe("cadastro", () => {
 
     await page.getByLabel("E-mail").fill("outra.ana@exemplo.com");
     await page.getByRole("button", { name: "Cadastrar" }).click();
-    await expect(page.getByRole("status")).toHaveText("Usuário cadastrado com sucesso.");
+    await expectToast(page, "Usuário cadastrado com sucesso.");
   });
 });
 
@@ -94,7 +94,7 @@ test.describe("máscaras e validação do formulário", () => {
     await page.getByLabel("Nome").fill("Maria Silva");
     await page.getByLabel("E-mail").fill("maria@exemplo.com");
 
-    const preview = page.locator(".preview");
+    const preview = page.getByTestId("user-preview");
     await expect(preview).toContainText("Maria Silva");
     await expect(preview).toContainText("maria@exemplo.com");
     await expect(preview).toContainText("MS");
@@ -113,7 +113,7 @@ test.describe("edição", () => {
     await page.getByLabel("Nome").fill("Ana Paula Souza");
     await page.getByRole("button", { name: "Salvar alterações" }).click();
 
-    await expect(page.getByRole("status")).toHaveText("Usuário atualizado com sucesso.");
+    await expectToast(page, "Usuário atualizado com sucesso.");
     await page.reload();
     await expect(page.getByRole("row", { name: /Ana Paula Souza/ })).toBeVisible();
   });
@@ -122,6 +122,7 @@ test.describe("edição", () => {
     await insertUsers([ANA, BRUNO]);
     await page.goto("/");
     await page.getByRole("link", { name: "Editar Bruno Lima" }).click();
+    await expect(page.getByLabel("Nome")).toHaveValue(BRUNO.name); // o formulário carregou
 
     await page.getByLabel("E-mail").fill(ANA.email);
     await page.getByRole("button", { name: "Salvar alterações" }).click();
@@ -170,7 +171,7 @@ test.describe("remoção", () => {
     await page.getByRole("button", { name: "Remover Bruno Lima" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
 
-    await expect(page.getByRole("status")).toHaveText("Usuário Bruno Lima removido.");
+    await expectToast(page, "Usuário Bruno Lima removido.");
     await expect(page.getByText("2 pessoas cadastradas")).toBeVisible();
 
     await page.reload();
@@ -187,15 +188,21 @@ test.describe("remoção", () => {
     await expect(page.getByText("Nenhum usuário cadastrado ainda")).toBeVisible();
   });
 
-  test("se o usuário já foi removido em outra aba, avisa o erro e mantém a tela consistente", async ({ page }) => {
+  test("se o usuário já foi removido em outra aba, avisa o erro e mantém a tela consistente", async ({
+    page,
+  }) => {
+    // O id vem do link de edição, lido antes de abrir o diálogo (aberto, ele esconde o resto da página).
+    const href = await page.getByRole("link", { name: "Editar Ana Souza" }).getAttribute("href");
     await page.getByRole("button", { name: "Remover Ana Souza" }).click();
     // outra aba remove a mesma pessoa antes da confirmação
-    const id = await page.getByRole("link", { name: "Editar Ana Souza" }).getAttribute("href");
-    await page.request.delete(`/api/users/${id!.split("/")[2]}`);
+    await page.request.delete(`/api/users/${href!.split("/")[2]}`);
 
     await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
 
-    await expect(alert(page)).toContainText("Usuário não encontrado");
+    await expectToast(page, "Usuário não encontrado");
+    // A lista é buscada de novo e fica igual ao servidor: a Ana já não existe mais.
+    await expect(page.getByRole("row", { name: /Ana Souza/ })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Bruno Lima/ })).toBeVisible();
   });
 });
 
@@ -233,7 +240,11 @@ test.describe("falhas", () => {
 
   test("erro 500 do servidor aparece com mensagem amigável", async ({ page }) => {
     await page.route("**/api/users", (route) =>
-      route.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"code":"INTERNAL_ERROR","message":"Erro interno. Tente novamente em instantes."}}' }),
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: '{"error":{"code":"INTERNAL_ERROR","message":"Erro interno. Tente novamente em instantes."}}',
+      }),
     );
     await page.goto("/");
     await expect(alert(page)).toContainText("Erro interno");
@@ -274,7 +285,10 @@ test.describe("falhas", () => {
     expect(missing.status()).toBe(404);
     expect((await missing.json()).error.code).toBe("USER_NOT_FOUND");
 
-    const badBody = await request.post("/api/users", { data: "isso não é json", headers: { "Content-Type": "application/json" } });
+    const badBody = await request.post("/api/users", {
+      data: "isso não é json",
+      headers: { "Content-Type": "application/json" },
+    });
     expect(badBody.status()).toBe(400);
   });
 

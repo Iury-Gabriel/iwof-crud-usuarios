@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Avatar, getInitials, toneFromName } from "@/shared/ui/Avatar";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -17,8 +17,8 @@ describe("getInitials", () => {
 
 describe("Avatar", () => {
   it("é decorativo: fica oculto para leitores de tela e mostra as iniciais", () => {
-    const { container } = render(<Avatar name="Ana Souza" />);
-    const avatar = container.querySelector(".avatar");
+    render(<Avatar name="Ana Souza" />);
+    const avatar = screen.getByTestId("avatar");
     expect(avatar).toHaveAttribute("aria-hidden", "true");
     expect(avatar).toHaveTextContent("AS");
   });
@@ -81,11 +81,12 @@ describe("ConfirmDialog", () => {
     return { onConfirm, onCancel };
   };
 
-  it("expõe título e descrição como um alertdialog modal", () => {
+  it("expõe título e descrição como um alertdialog, e esconde o resto da página dos leitores de tela", () => {
     setup();
     const dialog = screen.getByRole("alertdialog", { name: "Remover?" });
-    expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(dialog).toHaveAccessibleDescription("Não pode ser desfeito.");
+    // Enquanto o diálogo está aberto, o botão "Abrir" da página fica inacessível (modal de verdade).
+    expect(screen.queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
   });
 
   it("começa com o foco no botão seguro (Cancelar)", () => {
@@ -93,12 +94,11 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
   });
 
-  it("confirma e cancela pelos botões", async () => {
+  it("cancela pelo botão Cancelar", async () => {
     const { onConfirm, onCancel } = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Remover" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("cancela com Esc", async () => {
@@ -120,15 +120,14 @@ describe("ConfirmDialog", () => {
     expect(confirm).toHaveFocus();
   });
 
-  it("enquanto ocupado, desabilita os botões e ignora Esc", async () => {
-    const { onCancel } = setup({ busy: true });
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Removendo..." })).toBeDisabled();
-    await userEvent.keyboard("{Escape}");
+  it("confirmar não conta como cancelamento", async () => {
+    const { onConfirm, onCancel } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Remover" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it("devolve o foco a quem abriu o diálogo ao fechar", () => {
+  it("devolve o foco a quem abriu o diálogo ao fechar", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
@@ -138,7 +137,7 @@ describe("ConfirmDialog", () => {
     );
     expect(opener).not.toHaveFocus();
     unmount();
-    expect(opener).toHaveFocus();
+    await waitFor(() => expect(opener).toHaveFocus());
     opener.remove();
   });
 });

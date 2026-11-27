@@ -1,12 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { insertUsers } from "../support/test-database";
-import { ANA, BRUNO, CARLA, expect, test } from "./fixtures";
+import { ANA, BRUNO, CARLA, expect, expectToast, test } from "./fixtures";
 
 /** Roda o axe (verificador de acessibilidade) e exige zero violações. */
 async function expectNoA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const summary = results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`);
+  // Espera as animações de entrada terminarem: no meio de um fade, o contraste medido seria falso.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState === "finished"),
+  );
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const summary = results.violations.map(
+    (violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`,
+  );
   expect(summary).toEqual([]);
 }
 
@@ -89,18 +97,18 @@ test.describe("responsivo", () => {
     await insertUsers([ANA]);
     await page.goto("/");
     const box = await page.getByRole("button", { name: "Remover Ana Souza" }).boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(40);
+    expect(box!.height).toBeGreaterThanOrEqual(39.5); // 40px, com folga para arredondamento de subpixel
   });
 
   test("o formulário funciona no celular e a prévia vem primeiro", async ({ page }) => {
     await page.goto("/users/new");
-    const previewY = (await page.locator(".preview").boundingBox())!.y;
+    const previewY = (await page.getByTestId("user-preview").boundingBox())!.y;
     const formY = (await page.locator("form").boundingBox())!.y;
     expect(previewY).toBeLessThan(formY);
 
     await page.getByLabel("Nome").fill(ANA.name);
     await page.getByLabel("E-mail").fill(ANA.email);
     await page.getByRole("button", { name: "Cadastrar" }).click();
-    await expect(page.getByRole("status")).toHaveText("Usuário cadastrado com sucesso.");
+    await expectToast(page, "Usuário cadastrado com sucesso.");
   });
 });

@@ -110,13 +110,11 @@ describe("UserForm: envio", () => {
   });
 
   it("mostra o erro do servidor no campo, no alerta e devolve o foco ao campo", async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError("Já existe um usuário com este e-mail.", 409, "EMAIL_ALREADY_IN_USE", {
-          email: "Já existe um usuário com este e-mail.",
-        }),
-      );
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError("Já existe um usuário com este e-mail.", 409, "EMAIL_ALREADY_IN_USE", {
+        email: "Já existe um usuário com este e-mail.",
+      }),
+    );
     setup(onSubmit);
     await fillValid();
     await userEvent.click(submit());
@@ -139,7 +137,9 @@ describe("UserForm: envio", () => {
   });
 
   it("mostra erro de rede sem marcar nenhum campo", async () => {
-    setup(vi.fn().mockRejectedValue(new ApiError("Não foi possível conectar ao servidor.", 0, "NETWORK_ERROR")));
+    setup(
+      vi.fn().mockRejectedValue(new ApiError("Não foi possível conectar ao servidor.", 0, "NETWORK_ERROR")),
+    );
     await fillValid();
     await userEvent.click(submit());
 
@@ -169,8 +169,8 @@ describe("UserForm: edição e prévia", () => {
   });
 
   it("atualiza a prévia ao vivo, e ela é decorativa (aria-hidden)", async () => {
-    const { container } = setup();
-    const preview = container.querySelector(".preview");
+    setup();
+    const preview = screen.getByTestId("user-preview");
     expect(preview).toHaveAttribute("aria-hidden", "true");
     expect(preview).toHaveTextContent("Nome do usuário");
 

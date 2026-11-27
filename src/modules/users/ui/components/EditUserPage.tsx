@@ -1,56 +1,58 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { usersApi } from "../api/users-api";
-import { useUser } from "../hooks/use-user";
+import { toast } from "sonner";
+import { Alert } from "@/shared/ui/Alert";
+import { Button, ButtonLink } from "@/shared/ui/Button";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { ListSkeleton } from "@/shared/ui/ListSkeleton";
+import { ApiError } from "../api/api-error";
+import { useUpdateUser, useUserQuery } from "../queries/users-queries";
 import { UserForm } from "./UserForm";
 
 export function EditUserPage({ id }: { id: string }) {
   const router = useRouter();
-  const { state, reload } = useUser(id);
+  const { data: user, isPending, error, refetch } = useUserQuery(id);
+  const updateUser = useUpdateUser(id);
+
+  const notFound = error instanceof ApiError && error.isNotFound;
 
   return (
     <section aria-labelledby="edit-user-heading">
-      <p className="eyebrow">Edição</p>
+      <p className="text-eyebrow mb-1 text-xs font-bold tracking-[0.16em] uppercase">Edição</p>
       <h1 id="edit-user-heading">
-        Editar <span className="title-highlight">usuário</span>
+        Editar <span className="text-magenta font-extrabold">usuário</span>
       </h1>
 
-      {state.status === "loading" && (
-        <div aria-busy="true" className="skeleton-list">
-          <p className="sr-only">Carregando usuário...</p>
-          <div className="skeleton-row" aria-hidden="true" />
-          <div className="skeleton-row" aria-hidden="true" />
+      {isPending && <ListSkeleton label="Carregando usuário..." rows={2} />}
+
+      {notFound && (
+        <div className="mt-6">
+          <EmptyState title="Usuário não encontrado" description="Ele pode ter sido removido.">
+            <ButtonLink href="/">Voltar para a lista</ButtonLink>
+          </EmptyState>
         </div>
       )}
 
-      {state.status === "not-found" && (
-        <div className="empty">
-          <p className="empty-title">Usuário não encontrado</p>
-          <p>Ele pode ter sido removido.</p>
-          <Link href="/" className="btn btn-primary">
-            Voltar para a lista
-          </Link>
+      {error && !notFound && !user && (
+        <div className="mt-6">
+          <Alert>
+            <p>{error.message}</p>
+            <Button variant="secondary" onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+          </Alert>
         </div>
       )}
 
-      {state.status === "error" && (
-        <div role="alert" className="alert alert-error">
-          <p>{state.message}</p>
-          <button type="button" className="btn btn-secondary" onClick={reload}>
-            Tentar novamente
-          </button>
-        </div>
-      )}
-
-      {state.status === "ready" && (
+      {user && (
         <UserForm
-          initialValues={{ name: state.user.name, email: state.user.email }}
+          initialValues={{ name: user.name, email: user.email }}
           submitLabel="Salvar alterações"
           onSubmit={async (values) => {
-            await usersApi.update(state.user.id, values);
-            router.push("/?feedback=updated");
+            await updateUser.mutateAsync(values);
+            toast.success("Usuário atualizado com sucesso.");
+            router.push("/");
           }}
         />
       )}
